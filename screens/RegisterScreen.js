@@ -187,7 +187,7 @@ export default function RegisterScreen({ navigation }) {
         createdAt: Date.now(),
       };
 
-      if (role === 'Doctor') {
+      if (role === 'Doctor' || role === 'Pharmacist') {
         userData.specialty = specialty || 'General Practitioner';
         userData.branch = branch?.toLowerCase() || 'limpopo';
         userData.verified = false;
@@ -204,7 +204,7 @@ export default function RegisterScreen({ navigation }) {
 
       await set(ref(db, `users/${user.uid}`), userData);
 
-      if (role === 'Doctor' && licenseUri) {
+      if ((role === 'Doctor' || role === 'Pharmacist') && licenseUri) {
         const licenseUrl = await uploadLicenseToStorage(licenseUri, user.uid);
         if (licenseUrl) {
           await update(ref(db, `users/${user.uid}`), {
@@ -217,7 +217,12 @@ export default function RegisterScreen({ navigation }) {
       Alert.alert('Success', 'Account created successfully!', [
         {
           text: 'OK',
-          onPress: () => navigation.replace(role.toLowerCase() === 'doctor' ? 'DoctorTabs' : 'PatientTabs'),
+          onPress: () =>
+            navigation.replace(
+              role.toLowerCase() === 'doctor' || role.toLowerCase() === 'pharmacist'
+                ? 'DoctorTabs'
+                : 'PatientTabs'
+            ),
         },
       ]);
     } catch (error) {
@@ -298,9 +303,49 @@ export default function RegisterScreen({ navigation }) {
               <Ionicons name="medical" size={24} color={role === 'Doctor' ? '#fff' : COLORS.primary} />
               <Text style={[styles.roleText, role === 'Doctor' && styles.roleTextActive]}>Doctor</Text>
             </TouchableOpacity>
+            <TouchableOpacity onPress={() => setRole('Pharmacist')} style={[styles.roleButton, role === 'Pharmacist' && styles.roleButtonActive]}>
+              <Ionicons name="medkit-outline" size={24} color={role === 'Pharmacist' ? '#fff' : COLORS.primary} />
+              <Text style={[styles.roleText, role === 'Pharmacist' && styles.roleTextActive]}>Pharmacist</Text>
+            </TouchableOpacity>
           </View>
 
           {role === 'Doctor' && (
+            <>
+              <Text style={styles.label}>Specialty</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons name="school-outline" size={20} color={COLORS.lightGray} style={styles.inputIcon} />
+                <TextInput placeholder="Specialty" value={specialty} onChangeText={setSpecialty} style={styles.input} placeholderTextColor={COLORS.lightGray} />
+              </View>
+
+              <Text style={styles.label}>Branch</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+                <TouchableOpacity onPress={() => setBranch('Limpopo')} style={[styles.branchButton, branch === 'Limpopo' && styles.branchButtonActive]}>
+                  <Text style={[styles.branchText, branch === 'Limpopo' && styles.branchTextActive]}>Limpopo</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setBranch('Johannesburg')} style={[styles.branchButton, branch === 'Johannesburg' && styles.branchButtonActive]}>
+                  <Text style={[styles.branchText, branch === 'Johannesburg' && styles.branchTextActive]}>Johannesburg</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.label}>Upload Proof (License / Certificate)</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <TouchableOpacity style={styles.uploadButton} onPress={pickLicense}>
+                  <Ionicons name="cloud-upload-outline" size={20} color={COLORS.primary} />
+                  <Text style={styles.uploadButtonText}>{licenseUri ? 'Change File' : 'Upload File'}</Text>
+                </TouchableOpacity>
+                {licenseUri && <Image source={{ uri: licenseUri }} style={{ width: 60, height: 60, marginLeft: 12, borderRadius: 6 }} />}
+              </View>
+
+              {uploadingLicense && (
+                <View style={{ marginTop: 10 }}>
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                  <Text style={{ color: COLORS.lightGray, marginTop: 6 }}>Uploading license...</Text>
+                </View>
+              )}
+            </>
+          )}
+
+          {role === 'Pharmacist' && (
             <>
               <Text style={styles.label}>Specialty</Text>
               <View style={styles.inputContainer}>
@@ -361,33 +406,27 @@ export default function RegisterScreen({ navigation }) {
               </View>
 
               {medicalAid && (
-                <>
-                  <Text style={styles.label}>Medical Aid Number</Text>
-                  <View style={styles.inputContainer}>
-                    <Ionicons name="card-outline" size={20} color={COLORS.lightGray} style={styles.inputIcon} />
-                    <TextInput placeholder="Enter number" value={medicalAidNumber} onChangeText={setMedicalAidNumber} style={styles.input} placeholderTextColor={COLORS.lightGray} />
-                  </View>
-                </>
+                <View style={styles.inputContainer}>
+                  <Ionicons name="card-outline" size={20} color={COLORS.lightGray} style={styles.inputIcon} />
+                  <TextInput placeholder="Medical Aid Number" value={medicalAidNumber} onChangeText={setMedicalAidNumber} style={styles.input} placeholderTextColor={COLORS.lightGray} />
+                </View>
               )}
 
-              <Text style={styles.label}>Extras</Text>
+              <Text style={styles.label}>Extras / Notes</Text>
               <View style={styles.inputContainer}>
-                <Ionicons name="document-text-outline" size={20} color={COLORS.lightGray} style={styles.inputIcon} />
-                <TextInput placeholder="Any extra info" value={extras} onChangeText={setExtras} style={styles.input} placeholderTextColor={COLORS.lightGray} />
+                <Ionicons name="information-circle-outline" size={20} color={COLORS.lightGray} style={styles.inputIcon} />
+                <TextInput placeholder="Any notes..." value={extras} onChangeText={setExtras} style={styles.input} placeholderTextColor={COLORS.lightGray} />
               </View>
             </>
           )}
 
-          <TouchableOpacity onPress={handleRegister} style={[styles.registerButton, loading && styles.registerButtonDisabled]} disabled={loading}>
-            <Text style={styles.registerButtonText}>{loading ? 'Creating Account...' : 'Register'}</Text>
+          <TouchableOpacity style={styles.registerButton} onPress={handleRegister} disabled={loading}>
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.registerButtonText}>Register</Text>}
           </TouchableOpacity>
 
-          <View style={styles.loginContainer}>
-            <Text style={styles.loginText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={styles.loginLink}>Login</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 12 }}>
+            <Text style={styles.goBackText}>Already have an account? Sign In</Text>
+          </TouchableOpacity>
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
